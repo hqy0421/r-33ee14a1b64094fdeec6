@@ -1,0 +1,35 @@
+# MeasureAccord
+
+MeasureAccord is a Python 3.11+ HTTP service that assesses whether a measurement can serve as evidence against a reference instrument. Its inputs are immutable records in SQLite. The sample is synthetic and the service has no third-party dependencies.
+
+## Run locally
+
+```sh
+python -m measureaccord --db measureaccord.sqlite --port 8080
+python -m unittest discover -s tests -v
+```
+
+The server binds to loopback by default. Use a file for SQLite so all request connections share the same catalog. The built-in HTTP server is intended for local workflow evaluation.
+
+## HTTP workflow
+
+| Operation | Route | Request or response |
+| --- | --- | --- |
+| Register labs, instruments, calibration certificates, recognitions, observations or revocations | `POST /labs`, `/instruments`, `/certificates`, `/recognitions`, `/readings`, `/revocations` | Each route accepts one JSON record. Returns the normalized record and its sequence. |
+| Review an input | `GET /{resource}/{id}` | Returns the stored record. |
+| Assess the current catalog | `POST /assessments/preview` | Provide `reading`, `target`, `acceptor` and `at`. Returns the cutoff, status, all paths and rejected frontiers. |
+| Issue a replayable decision | `POST /proofs` | Same query. Returns the proof ID and decision. Issuing the same decision twice produces the same proof ID. |
+| Retrieve or verify a proof | `GET /proofs/{id}`, `GET /proofs/{id}/verify` | Retrieval returns the original document. Verification reports digest and replay checks separately. |
+
+Use the records and order in [examples/temperature.json](examples/temperature.json). With a fresh server, post each record to its `resource` with the corresponding `body`. Send `query` first to preview and then to issuance. The routes return two chains that both yield 293.15 K, with different uncertainties. Post `revocation` to `/revocations` and preview the same query. The direct route remains available, the recalled route is rejected, and the issued proof verifies at its earlier cutoff. The HTTP tests reproduce this sequence and reopen the database before verifying the proof.
+
+Requests use JSON objects and decimal strings. Duplicate record IDs return 409 and unknown references return 404. Invalid input returns 400. The evaluator returns 422 if it cannot complete the search within its work budget.
+
+## Decision contract
+
+- Supported dimensions are length, temperature and pressure. Canonical units are m, K and Pa. Absolute temperatures use an offset and temperature uncertainties use a scale only.
+- The signal envelope is value ± one standard uncertainty with closed edges. Each certificate input envelope and each instrument envelope must fit its full range. Certificates apply a nonzero linear coefficient and an additive offset in canonical units. Certificate uncertainty is stated in its output unit. The result uses the root sum of squared standard uncertainties, after scaling upstream uncertainty by the coefficient.
+- A certificate and every recognition edge must be valid at the requested UTC time. Periods include the start and exclude the end. A reading must already have been observed. A lab recognizes its own certificates, and recognition is directional, dimension-scoped and transitive. The request supplies which lab is assessing the evidence.
+- Revocations target individual certificates or recognition edges and apply from their effective instant. A known revocation can be retroactive in business time. Proofs capture a separately ordered record cutoff so a later catalog addition cannot change their replay.
+- Assessment enumerates simple paths. Each path carries its value, uncertainty, and the recognition paths supporting its steps. A zero-hop path is allowed when the observation and target belong to the same instrument. `NO_EVIDENCE`, `UNIQUE_PATH` and `MULTIPLE_PATHS` describe the route set. Multiple routes are retained even when values coincide.
+- A proof is a deterministic local evidence record. Its digest checks content integrity and its replay checks the same catalog cut. Proofs contain negative decisions as well as supported paths.

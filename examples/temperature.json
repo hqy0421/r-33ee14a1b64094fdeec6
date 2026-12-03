@@ -1,0 +1,155 @@
+{
+  "records": [
+    {
+      "resource": "labs",
+      "body": {
+        "id": "review",
+        "name": "Orchard Metrology"
+      }
+    },
+    {
+      "resource": "labs",
+      "body": {
+        "id": "transfer",
+        "name": "Meadow Standards"
+      }
+    },
+    {
+      "resource": "labs",
+      "body": {
+        "id": "reference",
+        "name": "Juniper Calibration"
+      }
+    },
+    {
+      "resource": "instruments",
+      "body": {
+        "id": "probe",
+        "lab": "review",
+        "unit": "degC",
+        "min": "-40",
+        "max": "120"
+      }
+    },
+    {
+      "resource": "instruments",
+      "body": {
+        "id": "bench",
+        "lab": "transfer",
+        "unit": "K",
+        "min": "230",
+        "max": "400"
+      }
+    },
+    {
+      "resource": "instruments",
+      "body": {
+        "id": "reference",
+        "lab": "reference",
+        "unit": "K",
+        "min": "240",
+        "max": "390"
+      }
+    },
+    {
+      "resource": "recognitions",
+      "body": {
+        "id": "review-transfer",
+        "acceptor": "review",
+        "issuer": "transfer",
+        "dimension": "temperature",
+        "from": "2026-01-01T00:00:00Z",
+        "until": "2027-01-01T00:00:00Z"
+      }
+    },
+    {
+      "resource": "recognitions",
+      "body": {
+        "id": "transfer-reference",
+        "acceptor": "transfer",
+        "issuer": "reference",
+        "dimension": "temperature",
+        "from": "2026-01-01T00:00:00Z",
+        "until": "2027-01-01T00:00:00Z"
+      }
+    },
+    {
+      "resource": "certificates",
+      "body": {
+        "id": "P-DIRECT",
+        "source": "probe",
+        "target": "reference",
+        "issuer": "reference",
+        "input_unit": "degC",
+        "output_unit": "K",
+        "min": "-30",
+        "max": "100",
+        "scale": "1",
+        "offset": "0",
+        "standard_uncertainty": "0.10",
+        "from": "2026-01-01T00:00:00Z",
+        "until": "2027-01-01T00:00:00Z"
+      }
+    },
+    {
+      "resource": "certificates",
+      "body": {
+        "id": "P-BENCH",
+        "source": "probe",
+        "target": "bench",
+        "issuer": "transfer",
+        "input_unit": "degC",
+        "output_unit": "K",
+        "min": "-30",
+        "max": "100",
+        "scale": "1",
+        "offset": "0.10",
+        "standard_uncertainty": "0.02",
+        "from": "2026-01-01T00:00:00Z",
+        "until": "2027-01-01T00:00:00Z"
+      }
+    },
+    {
+      "resource": "certificates",
+      "body": {
+        "id": "B-REF",
+        "source": "bench",
+        "target": "reference",
+        "issuer": "reference",
+        "input_unit": "K",
+        "output_unit": "K",
+        "min": "250",
+        "max": "370",
+        "scale": "1",
+        "offset": "-0.10",
+        "standard_uncertainty": "0.03",
+        "from": "2026-01-01T00:00:00Z",
+        "until": "2027-01-01T00:00:00Z"
+      }
+    },
+    {
+      "resource": "readings",
+      "body": {
+        "id": "run-01",
+        "instrument": "probe",
+        "unit": "degC",
+        "value": "20",
+        "standard_uncertainty": "0.05",
+        "observed_at": "2026-06-01T08:00:00Z"
+      }
+    }
+  ],
+  "query": {
+    "reading": "run-01",
+    "target": "reference",
+    "acceptor": "review",
+    "at": "2026-06-02T00:00:00Z"
+  },
+  "revocation": {
+    "id": "withdraw-bench",
+    "target_kind": "certificates",
+    "target": "P-BENCH",
+    "effective_at": "2026-06-01T00:00:00Z",
+    "reason": "The transfer instrument was recalled."
+  }
+}
