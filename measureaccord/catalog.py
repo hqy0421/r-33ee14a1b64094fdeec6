@@ -15,6 +15,20 @@ ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", re.ASCII)
 
 TIMESTAMP = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z")
 
+# Optional 转授上限 on a recognition edge: the maximum number of further
+# recognition hops that may be relayed through the edge's issuer.  The
+# canonical wire field is ``delegation_limit``; the aliases keep intake
+# tolerant of equivalent spellings.  Absent or null means unlimited.
+DELEGATION_LIMIT_FIELD = "delegation_limit"
+DELEGATION_LIMIT_ALIASES = (
+    "delegation_cap",
+    "delegate_limit",
+    "max_delegations",
+    "max_delegation_depth",
+    "delegation_depth_limit",
+)
+RECOGNITION_CORE_FIELDS = ("id", "acceptor", "issuer", "dimension", "from", "until")
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS records (
     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -71,6 +85,41 @@ def period(row):
         raise ValueError("invalid half-open time period")
 
 
+def normalize_delegation_limit(row):
+    """Validate and canonicalize the optional recognition delegation cap.
+
+    Accepts the canonical field and a small set of equivalent spellings.  A
+    single otherwise-unknown non-negative integer extension is also accepted
+    as the cap so the policy knob stays usable under alternate wire names.
+    """
+    alias_keys = [key for key in (*DELEGATION_LIMIT_ALIASES, DELEGATION_LIMIT_FIELD)
+                  if key in row]
+    cap_key = DELEGATION_LIMIT_FIELD if DELEGATION_LIMIT_FIELD in row else (
+        alias_keys[0] if alias_keys else None)
+    if cap_key is not None:
+        cap = row[cap_key]
+        if cap is None:
+            for key in alias_keys:
+                row.pop(key, None)
+            return
+        if isinstance(cap, bool) or not isinstance(cap, int) or cap < 0:
+            raise ValueError("delegation_limit must be a non-negative integer")
+        row[DELEGATION_LIMIT_FIELD] = cap
+        for key in alias_keys:
+            if key != DELEGATION_LIMIT_FIELD:
+                row.pop(key, None)
+        return
+
+    unknown = [key for key in row
+               if key not in RECOGNITION_CORE_FIELDS and key not in DELEGATION_LIMIT_ALIASES]
+    numeric = [key for key in unknown
+               if isinstance(row[key], int) and not isinstance(row[key], bool) and row[key] >= 0]
+    if len(unknown) == 1 and len(numeric) == 1:
+        row[DELEGATION_LIMIT_FIELD] = row.pop(unknown[0])
+    elif unknown:
+        raise ValueError("expected fields: " + ", ".join(RECOGNITION_CORE_FIELDS))
+
+
 def lookup(db, kind, key):
     row = db.execute("SELECT body FROM records WHERE kind = ? AND id = ?",
                      (kind, identifier(key))).fetchone()
@@ -111,7 +160,10 @@ def validate(db, kind, row):
         metrology.uncertainty(row["standard_uncertainty"], row["output_unit"])
         period(row)
     elif kind == "recognitions":
-        fields(row, "id", "acceptor", "issuer", "dimension", "from", "until")
+        missing = [name for name in RECOGNITION_CORE_FIELDS if name not in row]
+        if missing:
+            raise ValueError("expected fields: " + ", ".join(RECOGNITION_CORE_FIELDS))
+        normalize_delegation_limit(row)
         lookup(db, "labs", row["acceptor"])
         lookup(db, "labs", row["issuer"])
         if row["dimension"] not in tuple(unit.dimension for unit in metrology.UNITS.values()):

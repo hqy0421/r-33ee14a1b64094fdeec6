@@ -1,0 +1,109 @@
+{
+  "records": [
+    {
+      "resource": "labs",
+      "body": {"id": "auditor", "name": "Auditor Metrology"}
+    },
+    {
+      "resource": "labs",
+      "body": {"id": "relay-bad", "name": "Shortcut Relay Lab"}
+    },
+    {
+      "resource": "labs",
+      "body": {"id": "relay-good", "name": "Trusted Relay Lab"}
+    },
+    {
+      "resource": "labs",
+      "body": {"id": "vendor", "name": "Third-party Issuer"}
+    },
+    {
+      "resource": "instruments",
+      "body": {"id": "source-gauge", "lab": "auditor", "unit": "m", "min": "0", "max": "1000"}
+    },
+    {
+      "resource": "instruments",
+      "body": {"id": "reference-block", "lab": "auditor", "unit": "m", "min": "0", "max": "1000"}
+    },
+    {
+      "resource": "recognitions",
+      "body": {
+        "id": "auditor-relay-bad",
+        "acceptor": "auditor",
+        "issuer": "relay-bad",
+        "dimension": "length",
+        "from": "2026-01-01T00:00:00Z",
+        "until": "2027-01-01T00:00:00Z",
+        "delegation_limit": 0
+      }
+    },
+    {
+      "resource": "recognitions",
+      "body": {
+        "id": "relay-bad-vendor",
+        "acceptor": "relay-bad",
+        "issuer": "vendor",
+        "dimension": "length",
+        "from": "2026-01-01T00:00:00Z",
+        "until": "2027-01-01T00:00:00Z"
+      }
+    },
+    {
+      "resource": "recognitions",
+      "body": {
+        "id": "auditor-relay-good",
+        "acceptor": "auditor",
+        "issuer": "relay-good",
+        "dimension": "length",
+        "from": "2026-01-01T00:00:00Z",
+        "until": "2027-01-01T00:00:00Z",
+        "delegation_limit": 1
+      }
+    },
+    {
+      "resource": "recognitions",
+      "body": {
+        "id": "relay-good-vendor",
+        "acceptor": "relay-good",
+        "issuer": "vendor",
+        "dimension": "length",
+        "from": "2026-01-01T00:00:00Z",
+        "until": "2027-01-01T00:00:00Z"
+      }
+    },
+    {
+      "resource": "certificates",
+      "body": {
+        "id": "C-VENDOR",
+        "source": "source-gauge",
+        "target": "reference-block",
+        "issuer": "vendor",
+        "input_unit": "m",
+        "output_unit": "m",
+        "min": "0",
+        "max": "1000",
+        "scale": "1",
+        "offset": "0",
+        "standard_uncertainty": "0.01",
+        "from": "2026-01-01T00:00:00Z",
+        "until": "2027-01-01T00:00:00Z"
+      }
+    },
+    {
+      "resource": "readings",
+      "body": {
+        "id": "run-length",
+        "instrument": "source-gauge",
+        "unit": "m",
+        "value": "10",
+        "standard_uncertainty": "0.01",
+        "observed_at": "2026-06-01T08:00:00Z"
+      }
+    }
+  ],
+  "query": {
+    "reading": "run-length",
+    "target": "reference-block",
+    "acceptor": "auditor",
+    "at": "2026-06-02T00:00:00Z"
+  }
+}
